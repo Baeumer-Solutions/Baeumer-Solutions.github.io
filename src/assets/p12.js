@@ -47,10 +47,7 @@
       {href:"experten.html", label:"Das Expertennetzwerk"}
     ]},
     {href:"ablauf-experten.html", label:"Ablauf"},
-    {href:"lagebild.html", label:"Lage", sub:[
-      {href:"lagebild.html", label:"Lagebild"},
-      {href:"fruehwarnsystem.html", label:"Fr&uuml;hwarnsystem"}
-    ]},
+    {href:"fruehwarnsystem.html", label:"Fr&uuml;hwarnsystem"},
     {href:"ratgeber.html", label:"Ratgeber"},
     {href:"downloads.html", label:"Downloads"},
     {href:"community.html", label:"Community"},
@@ -136,7 +133,7 @@
           '<a href="unterlagen.html">Ihre Unterlagen</a><a href="dashboard.html">Ihr Dashboard</a><a href="praxis.html">In der Praxis</a>'+
           '<a href="experten.html">Expertennetzwerk</a></div>'+
         '<div><h4>Mehr</h4>'+
-          '<a href="ablauf-experten.html">Ablauf der Analyse</a><a href="lagebild.html">Lagebild</a>'+
+          '<a href="ablauf-experten.html">Ablauf der Analyse</a>'+
           '<a href="fruehwarnsystem.html">Fr&uuml;hwarnsystem</a>'+
           '<a href="community.html">Community</a><a href="hofkonzept.html">Hofkonzept</a><a href="ratgeber.html">Ratgeber</a>'+
           '<a href="downloads.html">Checklisten zum Download</a>'+

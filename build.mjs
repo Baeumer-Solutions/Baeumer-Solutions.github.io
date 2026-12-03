@@ -48,7 +48,7 @@ function rewriteHtml(html){
 function rewriteJs(js){
   const map = {
     "index.html":"/", "das-system.html":"/das-system/", "ablauf-experten.html":"/ablauf-experten/",
-    "lagebild.html":"/lagebild/", "community.html":"/community/", "hofkonzept.html":"/hofkonzept/", "dashboard.html":"/dashboard/", "faq-kontakt.html":"/faq-kontakt/",
+    "community.html":"/community/", "hofkonzept.html":"/hofkonzept/", "dashboard.html":"/dashboard/", "faq-kontakt.html":"/faq-kontakt/",
     "ratgeber.html":"/ratgeber/", "downloads.html":"/downloads/",
     "module.html":"/module/", "szenarien.html":"/szenarien/", "praxis.html":"/praxis/",
     "experten.html":"/experten/", "unterlagen.html":"/unterlagen/", "fruehwarnsystem.html":"/fruehwarnsystem/",
@@ -170,12 +170,7 @@ const adminSrc = path.join(ROOT,"admin");
 if (fs.existsSync(adminSrc)){ ensure(path.join(DIST,"admin")); for (const f of fs.readdirSync(adminSrc).filter(f => f !== "desktop.ini")) fs.copyFileSync(path.join(adminSrc,f), path.join(DIST,"admin",f)); }
 
 // ---------- sitemap + robots + CNAME ----------
-// /lagebild/ liegt NICHT in diesem Repo: es kommt aus der GitHub-Pages-Projektseite
-// Baeumer-Solutions/lagebild (Lageupdate, gerendert von Kestrel/RiskCompass_HorizonScan/render_p12.py).
-// Eine Projektseite ueberdeckt den gleichnamigen Pfad der Org-Pages. Die URL existiert also,
-// nur eben nicht als Route dieses Builds, deshalb hier von Hand in die Sitemap.
-const EXTERN = ["/lagebild/"];
-const uniq = [...new Set([...routes, ...EXTERN])];
+const uniq = [...new Set(routes)];
 const sm = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n`+
   uniq.map(r=>`  <url><loc>${SITE}${r}</loc><lastmod>${new Date().toISOString().slice(0,10)}</lastmod></url>`).join("\n")+
   `\n</urlset>\n`;

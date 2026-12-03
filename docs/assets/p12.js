@@ -55,7 +55,7 @@
           '<p class="brand-blurb">Krisenvorsorge mit System. Eine strukturierte Analyse Ihres Haushalts, ein laufendes Lagebild und ein gepr&uuml;ftes Netzwerk. Eine Leistung von B&auml;umer Solutions.</p></div>'+
         '<div><h4>Das System</h4>'+
           '<a href="/das-system/">Zw&ouml;lf Bereiche</a><a href="/das-system/#szenarien">Acht Szenarien</a>'+
-          '<a href="/das-system/#unterlagen">F&uuml;nfzehn Unterlagen</a><a href="/lagebild/">Lagebild</a></div>'+
+          '<a href="/das-system/#unterlagen">F&uuml;nfzehn Unterlagen</a></div>'+
         '<div><h4>Mehr</h4>'+
           '<a href="/ablauf-experten/">Ihr Weg</a><a href="/ablauf-experten/#experten">Expertennetzwerk</a>'+
           '<a href="/community/">Community</a><a href="/ratgeber/">Ratgeber</a>'+
