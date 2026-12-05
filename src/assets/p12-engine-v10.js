@@ -32,6 +32,8 @@ try{var _c26=new URLSearchParams(location.search);IS_GROUP26=_c26.get("fb")==="e
 IS_COMMUNITY26=IS_GROUP26||(_c26.get("fb")==="exec9"&&_c26.get("set")==="gemeinschaft2026");
 if(IS_GROUP26){CFG.catalogUrl="https://protect-12.de/assets/p12-gruppe-katalog-v1.json";}}
 catch(e){}
+var catalogueMatch = /\/p12-exec-katalog-v([89])\.json(?:[?#]|$)/.exec(CFG.catalogUrl || "");
+var catalogueVersion = catalogueMatch && !IS_COMMUNITY26 ? "exec" + catalogueMatch[1] : null;
 var ROOT = document.getElementById("p12-fragebogen-root");
 
 if(!ROOT){ console.warn("[P12] #p12-fragebogen-root fehlt"); return; }
@@ -66,7 +68,35 @@ function isFilled(v){if(v===undefined||v===null)return false;var s=String(v).tri
 
  return true;}
 
-function answeredCount(){return Q_ALL.filter(function(q){return isFilled(answers[q.id]);}).length;}
+function applies(q) {
+ if (catalogueVersion !== "exec9" || !q.id.startsWith("M08.B11.")) return true;
+ var status = answers["M08.B10.Q1"];
+ return status === "Ja, im eigenen Eigentum" || status === "Ja, verlässlich nutzbar (Familie, Freunde)";
+}
+
+function singleChoice(q) {
+ return catalogueVersion === "exec9" && q.id === "M08.B10.Q1";
+}
+
+function invalidOptions(q) {
+ if (!q.options || !q.options.length || !isFilled(answers[q.id])) return false;
+ var vals = String(answers[q.id]).split(";").map(function (v) { return v.trim(); });
+ return vals.some(function (v) { return q.options.indexOf(v) < 0; }) ||
+        (singleChoice(q) && vals.length !== 1) ||
+        (vals.indexOf("Ja") >= 0 && vals.indexOf("Nein") >= 0);
+}
+
+function answered(q) {
+ return isFilled(answers[q.id]) && (!catalogueVersion || !invalidOptions(q));
+}
+
+function activeQuestions(items) { return items.filter(function (q) { return isQ(q) && applies(q); }); }
+function submissionIssues() {
+ return activeQuestions(Q_ALL).filter(function (q) {
+   return (q.must && !answered(q)) || (catalogueVersion && invalidOptions(q));
+ });
+}
+function answeredCount(){return activeQuestions(Q_ALL).filter(answered).length;}
 
 function storeKey(){return STORAGE_KEY+(CFG.respondentId?(":"+CFG.respondentId):"");}
 
@@ -80,7 +110,7 @@ function setState(kind,txt){if(!EL.dot)return;EL.dot.className="dot"+(kind==="ok
 
 var flashT=null;function flashSaved(){setState("save","Speichere…");clearTimeout(flashT);flashT=setTimeout(function(){setState("ok","Automatisch gespeichert "+new Date().toLocaleTimeString("de-DE"));},250);}
 
-function secCounts(s){var qs=s.items.filter(isQ);var done=qs.filter(function(q){return isFilled(answers[q.id]);}).length;return{done:done,total:qs.length};}
+function secCounts(s){var qs=activeQuestions(s.items);return{done:qs.filter(answered).length,total:qs.length};}
 
 function shell(){
 
@@ -92,7 +122,7 @@ function shell(){
 
  '<div class="head"><div><div class="b1">PROTECT&middot;12</div><div class="b2">'+esc(_sub)+'</div></div><div class="sp"></div>'+
 
- '<div><div class="gp">Fortschritt gesamt</div><div class="pz"><span id="p12pct">0</span>% &middot; <span id="p12ac">0</span>/'+Q_TOTAL+'</div></div></div>'+
+ '<div><div class="gp">Fortschritt gesamt</div><div class="pz"><span id="p12pct">0</span>% &middot; <span id="p12ac">0</span>/<span id="p12total">'+Q_TOTAL+'</span></div></div></div>'+
 
  '<div class="msec"><select id="p12sec" aria-label="Abschnitt w&auml;hlen"></select></div><div class="wrap"><nav><h3>Bereiche</h3><div id="p12nav"></div></nav><main id="p12main"></main></div>'+
 
@@ -123,7 +153,7 @@ function inputFor(q){var id=q.id,val=answers[id];
 
  if(q.scale){var h='<div class="sc"><div class="scb">';for(var n=1;n<=5;n++){h+='<div class="sb'+(String(val)===String(n)?" sel":"")+'" data-q="'+id+'" data-val="'+n+'">'+n+'</div>';}h+='</div><div class="sl"><span>'+esc(q.scale.lo)+'</span><span>'+esc(q.scale.hi)+'</span></div></div>';return h;}
 
- if(q.options&&q.options.length){var isM=true;/* alle Optionsfragen = Mehrfachauswahl */var cur=isM?String(val==null?"":val).split("; ").filter(Boolean):null;var o2='<div class="op">';q.options.forEach(function(o){var sel=isM?(cur.indexOf(o)>=0):(String(val)===String(o));o2+='<label class="o'+(sel?" sel":"")+'"><input type="'+(isM?"checkbox":"radio")+'" name="'+id+'" value="'+esc(o)+'"'+(sel?" checked":"")+' '+(isM?"data-qm":"data-q")+'="'+id+'"><span>'+esc(o)+'</span></label>';});o2+='</div>';return o2;}
+ if(q.options&&q.options.length){var isM=!singleChoice(q);var cur=isM?String(val==null?"":val).split("; ").filter(Boolean):null;var o2='<div class="op">';q.options.forEach(function(o){var sel=isM?(cur.indexOf(o)>=0):(String(val)===String(o));o2+='<label class="o'+(sel?" sel":"")+'"><input type="'+(isM?"checkbox":"radio")+'" name="'+id+'" value="'+esc(o)+'"'+(sel?" checked":"")+' '+(isM?"data-qm":"data-q")+'="'+id+'"><span>'+esc(o)+'</span></label>';});o2+='</div>';return o2;}
 
  if(q.unit&&(q.textlines||0)>1){return '<textarea data-q="'+id+'" rows="'+q.textlines+'">'+(val!=null?esc(val):"")+'</textarea><div class="un" style="margin-top:4px">Einheit: '+esc(q.unit)+'</div>';}
 
@@ -143,7 +173,7 @@ function renderSection(){var s=DATA[current],c=document.getElementById("p12main"
 
   else if(it.type==="sub"){h+='<div class="su">'+esc(it.title)+'</div>';}
 
-  else if(it.type==="q"||it.type==="tab"){var an=isFilled(answers[it.id]);h+='<div class="q'+(an?" an":"")+'" id="p12q_'+it.id+'"><div class="qh"><span class="qid">'+esc(it.id)+'</span><span class="qt">'+esc(it.frage)+(it.must?'<span class="rq">*</span>':'')+'</span></div>';var hint=(it.hints&&it.hints.length?it.hints.join(" · "):"");if(it.info){hint=hint?hint+" · "+it.info:it.info;}if(hint)h+='<div class="hi">'+esc(hint)+'</div>';h+='<div class="aw">'+(it.type==="tab"?tabHtml(it):inputFor(it))+'</div></div>';}});
+  else if(isQ(it)&&applies(it)){var an=answered(it);h+='<div class="q'+(an?" an":"")+'" id="p12q_'+it.id+'"><div class="qh"><span class="qid">'+esc(it.id)+'</span><span class="qt">'+esc(it.frage)+(it.must?'<span class="rq">*</span>':'')+'</span></div>';var hint=(it.hints&&it.hints.length?it.hints.join(" · "):"");if(it.info){hint=hint?hint+" · "+it.info:it.info;}if(catalogueVersion&&invalidOptions(it)){hint="Bitte diese Auswahl korrigieren. "+hint;}if(hint)h+='<div class="hi">'+esc(hint)+'</div>';h+='<div class="aw">'+(it.type==="tab"?tabHtml(it):inputFor(it))+'</div></div>';}});
 
  c.innerHTML=h;bindInputs();bindTabs();document.getElementById("p12prev").disabled=current===0;document.getElementById("p12next").innerHTML=current===DATA.length-1?"Fertig":"Weiter &rarr;";}
 
@@ -229,19 +259,28 @@ function bindTabs(){ROOT.querySelectorAll('table[data-tab]').forEach(function(tb
 
 function bindInputs(){ROOT.querySelectorAll('[data-qm]').forEach(function(el){el.onchange=function(){var id=el.getAttribute("data-qm");var ch=[];ROOT.querySelectorAll('input[data-qm="'+id+'"]').forEach(function(x){if(x.checked)ch.push(x.value);});setAns(id,ch.join("; "));};});ROOT.querySelectorAll('[data-q]').forEach(function(el){if(el.className.indexOf("sb")>-1){el.onclick=function(){setAns(el.getAttribute("data-q"),el.getAttribute("data-val"));};}else if(el.tagName==="INPUT"&&el.type==="radio"){el.onchange=function(){if(el.checked)setAns(el.getAttribute("data-q"),el.value);};}else{el.oninput=function(){setAns(el.getAttribute("data-q"),el.value,true);};}});}
 
-var typeT=null;function setAns(id,val,debounce){answers[id]=val;dirty=true;var card=document.getElementById("p12q_"+id);if(card){if(isFilled(val))card.className="q an";else card.className="q";card.querySelectorAll(".sb").forEach(function(b){if(String(b.getAttribute("data-val"))===String(val))b.classList.add("sel");else b.classList.remove("sel");});card.querySelectorAll(".o").forEach(function(l){var inp=l.querySelector("input");if(!inp)return;var on=inp.type==="checkbox"?(String(val).split("; ").indexOf(inp.value)>=0):(inp.value===val);if(on)l.classList.add("sel");else l.classList.remove("sel");});}updateProgress();renderNav();if(debounce){clearTimeout(typeT);typeT=setTimeout(function(){save(true);},400);}else save(true);}
+var typeT=null;function setAns(id,val,debounce){answers[id]=val;dirty=true;var card=document.getElementById("p12q_"+id);if(card){if(isFilled(val))card.className="q an";else card.className="q";card.querySelectorAll(".sb").forEach(function(b){if(String(b.getAttribute("data-val"))===String(val))b.classList.add("sel");else b.classList.remove("sel");});card.querySelectorAll(".o").forEach(function(l){var inp=l.querySelector("input");if(!inp)return;var on=inp.type==="checkbox"?(String(val).split("; ").indexOf(inp.value)>=0):(inp.value===val);if(on)l.classList.add("sel");else l.classList.remove("sel");});}if(id==="M08.B10.Q1"&&catalogueVersion==="exec9")renderSection();updateProgress();renderNav();if(debounce){clearTimeout(typeT);typeT=setTimeout(function(){save(true);},400);}else save(true);}
 
-function updateProgress(){var a=answeredCount();var ac=document.getElementById("p12ac");if(ac)ac.textContent=a;var pct=document.getElementById("p12pct");if(pct)pct.textContent=Math.round(a/Q_TOTAL*100);var s=DATA[current],cc=secCounts(s),pc=cc.total?Math.round(cc.done/cc.total*100):0;var bar=ROOT.querySelector(".bar");if(bar)bar.style.width=pc+"%";updateSubmitVis();}
+function updateProgress(){var a=answeredCount(), total=activeQuestions(Q_ALL).length;var ac=document.getElementById("p12ac");if(ac)ac.textContent=a;var n=document.getElementById("p12total");if(n)n.textContent=total;var pct=document.getElementById("p12pct");if(pct)pct.textContent=total?Math.round(a/total*100):0;var s=DATA[current],cc=secCounts(s),pc=cc.total?Math.round(cc.done/cc.total*100):0;var bar=ROOT.querySelector(".bar");if(bar)bar.style.width=pc+"%";updateSubmitVis();}
 
 function renderAll(){renderNav();renderSection();updateProgress();}
 
-function buildPayload(){return{meta:{fragebogen:"Protect-12 v9",respondentId:CFG.respondentId||null,gespeichert:new Date().toISOString(),beantwortet:answeredCount(),gesamt:Q_TOTAL},antworten:answers};}
+function submitBody(final) {
+ var data = Object.assign({}, answers);
+ if (final) {
+  Q_ALL.forEach(function (q) { if (!applies(q)) delete data[q.id]; });
+ }
+ if (catalogueVersion) data._p12_katalog = catalogueVersion;
+ return {respondentId:CFG.respondentId||null,kundeId:CFG.kundeId||CFG.respondentId||null,
+         gespeichert:new Date().toISOString(), beantwortet:answeredCount(),
+         gesamt:activeQuestions(Q_ALL).length, antwortenJson:JSON.stringify(data)};
+}
 
-function submitBody(){return{respondentId:CFG.respondentId||null,kundeId:CFG.kundeId||CFG.respondentId||null,gespeichert:new Date().toISOString(),beantwortet:answeredCount(),gesamt:Q_TOTAL,antwortenJson:JSON.stringify(answers)};}
-
-
-
-function submitReady(){return Q_TOTAL>0&&(IS_COMMUNITY26?answeredCount()>0:(answeredCount()/Q_TOTAL)>=0.9);}
+function submitReady() {
+ var total = activeQuestions(Q_ALL).length;
+ if (IS_COMMUNITY26) return total > 0 && answeredCount() > 0;
+ return total > 0 && answeredCount()/total >= 0.9 && (!catalogueVersion || !submissionIssues().length);
+}
 
 function submitUrlGet(){return CFG.submitUrl||"https://hook.eu2.make.com/0ybnwoowc1b4o5mf2kwvx6s4oc62l87t";}
 
@@ -251,9 +290,9 @@ function showDone(){var vn="";try{var p=new URLSearchParams(location.search);vn=
 
 function submitAll(){
 
- if(!submitReady()){alert("Der Fragebogen ist noch nicht weit genug zum Absenden. Bitte beantworten Sie zunächst die restlichen Fragen – ab ca. 90% können Sie abschließen.");return;}
+ if(!submitReady()){alert(catalogueVersion&&submissionIssues().length?"Bitte beantworten Sie die Pflichtfragen und korrigieren Sie markierte Auswahlen.":"Der Fragebogen ist noch nicht weit genug zum Absenden. Ab 90 % können Sie abschließen.");return;}
 
- var missing=Q_ALL.filter(function(q){return q.must&&!isFilled(answers[q.id]);});
+ var missing=submissionIssues();
 
  var msg=(IS_COMMUNITY26?"Möchten Sie Ihren aktuellen Stand zur Prüfung übermitteln? Offene und freiwillig ausgelassene Angaben bleiben als offen erkennbar. Eine Übermittlung ist keine vollständige Analyse oder Aufnahmezusage.":"Möchten Sie Ihren Fragebogen jetzt an Protect-12 absenden?")+(missing.length?("\n\nHinweis: "+missing.length+" Pflichtfrage(n) sind noch offen – Sie können trotzdem abschließen."):"");
 
@@ -267,7 +306,7 @@ function submitAll(){
 
  setState("save","Sende an Protect-12…");
 
- var body=submitBody();body.action="submit";try{body.who=CFG.who||null;}catch(e){}
+ var body=submitBody(true);body.action="submit";try{body.who=CFG.who||null;}catch(e){}
 
  var btn=document.getElementById("p12send");if(btn){btn.disabled=true;btn.classList.remove("rdy");}
 
@@ -296,6 +335,7 @@ function boot(catalog){
   shell();
 
   if(!serverLoaded){load();}
+  delete answers._p12_katalog;
 
   renderAll();
 
